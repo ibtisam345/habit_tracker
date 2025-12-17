@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Self-Control Tracker</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- React & ReactDOM (UMD for simple HTML usage) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel Standalone -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- html2canvas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+      body {
+        font-family: 'Inter', sans-serif;
+        background-color: #020617; /* Slate 950 */
+        color: #f8fafc; /* Slate 50 */
+      }
+      ::-webkit-scrollbar { width: 8px; height: 8px; }
+      ::-webkit-scrollbar-track { background: #0f172a; }
+      ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+      ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect, useCallback, useRef, useMemo, forwardRef } = React;
+
+      // --- ICONS (Embedded directly to avoid Script Error from external libs) ---
+      const IconBase = ({ children, size = 24, className = "" }) => (
+        <svg 
+          xmlns="http://www.w3.org/2000/svg" 
+          width={size} 
+          height={size} 
+          viewBox="0 0 24 24" 
+          fill="none" 
+          stroke="currentColor" 
+          strokeWidth="2" 
+          strokeLinecap="round" 
+          strokeLinejoin="round" 
+          className={className}
+        >
+          {children}
+        </svg>
+      );
+
+      const ShieldCheck = (props) => (
+        <IconBase {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" /><path d="m9 12 2 2 4-4" /></IconBase>
+      );
+      const AlertTriangle = (props) => (
+        <IconBase {...props}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></IconBase>
+      );
+      const Activity = (props) => (
+        <IconBase {...props}><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></IconBase>
+      );
+      const Trophy = (props) => (
+        <IconBase {...props}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17" /><path d="M14 14.66V17" /><path d="M18 2h-5.5" /><path d="M4 2h5.5" /><path d="M8 2v7.28a2 2 0 0 1-.8 1.66c-2.38 1.6-3.2 5.06-3.2 5.06" /><path d="M16 2v7.28a2 2 0 0 0 .8 1.66c2.38 1.6 3.2 5.06 3.2 5.06" /></IconBase>
+      );
+      const CalendarIcon = (props) => (
+        <IconBase {...props}><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /></IconBase>
+      );
+      const Download = (props) => (
+        <IconBase {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" /></IconBase>
+      );
+      const Upload = (props) => (
+        <IconBase {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" /></IconBase>
+      );
+      const Trash2 = (props) => (
+        <IconBase {...props}><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></IconBase>
+      );
+      const CheckCircle2 = (props) => (
+        <IconBase {...props}><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></IconBase>
+      );
+      const ImageIcon = (props) => (
+        <IconBase {...props}><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></IconBase>
+      );
+      const ChevronLeft = (props) => (
+        <IconBase {...props}><path d="m15 18-6-6 6-6" /></IconBase>
+      );
+      const ChevronRight = (props) => (
+        <IconBase {...props}><path d="m9 18 6-6-6-6" /></IconBase>
+      );
+
+      // --- UTILS ---
+      const toDateStr = (date) => {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      };
+
+      const parseDateStr = (str) => {
+        const [y, m, d] = str.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      };
+
+      const getDaysInMonth = (year, month) => {
+        return new Date(year, month + 1, 0).getDate();
+      };
+
+      const getFirstDayOfMonth = (year, month) => {
+        return new Date(year, month, 1).getDay();
+      };
+
+      const diffDays = (d1, d2) => {
+        const oneDay = 24 * 60 * 60 * 1000;
+        const utc1 = Date.UTC(d1.getFullYear(), d1.getMonth(), d1.getDate());
+        const utc2 = Date.UTC(d2.getFullYear(), d2.getMonth(), d2.getDate());
+        return Math.floor((utc2 - utc1) / oneDay);
+      };
+
+      // --- HOOKS ---
+      const STORAGE_KEY = 'habitData';
+
+      const useHabitData = () => {
+        const [data, setData] = useState({});
+        const [stats, setStats] = useState({
+          daysSince: 0,
+          bestStreak: 0,
+          lastSlipDate: 'None',
+          totalClean: 0,
+        });
+
+        useEffect(() => {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) setData(JSON.parse(raw));
+          } catch (e) { console.error('Failed to load data', e); }
+        }, []);
+
+        useEffect(() => {
+          const entries = Object.entries(data);
+          const slipDates = entries.filter(([_, v]) => v === 'slip').map(([k]) => k).sort();
+          const cleanCount = entries.filter(([_, v]) => v === 'clean').length;
+          const today = new Date();
+          
+          let daysSince = 0;
+          let lastSlipStr = 'None';
+
+          if (slipDates.length > 0) {
+            const lastSlip = slipDates[slipDates.length - 1];
+            lastSlipStr = lastSlip;
+            daysSince = diffDays(parseDateStr(lastSlip), today);
+          } else if (entries.length > 0) {
+            const sortedDates = Object.keys(data).sort();
+            daysSince = diffDays(parseDateStr(sortedDates[0]), today);
+          }
+          if (daysSince < 0) daysSince = 0;
+
+          let best = daysSince;
+          if (slipDates.length > 1) {
+            for (let i = 0; i < slipDates.length - 1; i++) {
+              const gap = diffDays(parseDateStr(slipDates[i]), parseDateStr(slipDates[i + 1])) - 1; 
+              if (gap > best) best = gap;
+            }
+          }
+          setStats({ daysSince, bestStreak: best, lastSlipDate: lastSlipStr, totalClean: cleanCount });
+        }, [data]);
+
+        const updateStatus = useCallback((dateStr, status) => {
+          setData((prev) => {
+            const next = { ...prev };
+            if (status === null) delete next[dateStr];
+            else next[dateStr] = status;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+            return next;
+          });
+        }, []);
+
+        const importData = (newData) => {
+          setData(newData);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(newData));
+        };
+
+        const clearData = () => {
+          setData({});
+          localStorage.removeItem(STORAGE_KEY);
+        };
+
+        return { data, stats, updateStatus, importData, clearData };
+      };
+
+      // --- COMPONENTS ---
+      
+      const StatsCard = ({ label, value, icon, highlight = false }) => (
+        <div className={`relative overflow-hidden rounded-2xl p-5 border transition-all duration-300 ${highlight ? 'bg-emerald-950/30 border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.1)]' : 'bg-slate-900/50 border-slate-800 hover:border-slate-700'}`}>
+          <div className="flex justify-between items-start">
+            <div>
+              <p className={`text-xs font-medium uppercase tracking-wider mb-1 ${highlight ? 'text-emerald-400' : 'text-slate-500'}`}>{label}</p>
+              <h3 className={`text-2xl font-bold ${highlight ? 'text-emerald-50' : 'text-slate-100'}`}>{value}</h3>
+            </div>
+            {icon && <div className={`p-2 rounded-lg ${highlight ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-400'}`}>{icon}</div>}
+          </div>
+        </div>
+      );
+
+      const Calendar = forwardRef(({ currentDate, onMonthChange, data, onToggleDate }, ref) => {
+        const year = currentDate.getFullYear();
+        const month = currentDate.getMonth();
+        const daysInMonth = getDaysInMonth(year, month);
+        const firstDayIndex = getFirstDayOfMonth(year, month);
+        const daysArray = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+        const emptySlots = Array.from({ length: firstDayIndex }, (_, i) => i);
+        const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const todayStr = toDateStr(new Date());
+
+        const monthStats = useMemo(() => {
+          let clean = 0, slip = 0, totalLogged = 0;
+          daysArray.forEach(day => {
+            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            if (data[dateStr] === 'clean') clean++;
+            if (data[dateStr] === 'slip') slip++;
+            if (data[dateStr]) totalLogged++;
+          });
+          const completionRate = totalLogged > 0 ? Math.round((clean / totalLogged) * 100) : 0;
+          return { clean, slip, completionRate };
+        }, [data, year, month, daysArray]);
+
+        const getStatusColor = (status) => {
+          switch (status) {
+            case 'clean': return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.15)]';
+            case 'slip': return 'bg-rose-500/20 text-rose-400 border-rose-500/50 shadow-[0_0_15px_rgba(244,63,94,0.15)]';
+            default: return 'bg-slate-800/40 text-slate-400 border-transparent hover:bg-slate-800 hover:border-slate-700';
+          }
+        };
+
+        return (
+          <div ref={ref} className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col h-full">
+            <div className="flex items-center justify-between mb-8">
+              <h2 className="text-xl font-bold text-slate-100 tracking-tight flex items-center gap-2">
+                {currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+              </h2>
+              <div className="flex gap-2" data-html2canvas-ignore>
+                <button onClick={() => onMonthChange(-1)} className="p-2 hover:bg-slate-800 rounded-xl text-slate-400 transition-colors"><ChevronLeft size={20} /></button>
+                <button onClick={() => onMonthChange(1)} className="p-2 hover:bg-slate-800 rounded-xl text-slate-400 transition-colors"><ChevronRight size={20} /></button>
+              </div>
+            </div>
+            <div className="grid grid-cols-7 gap-3 mb-6 flex-grow">
+              {weekDays.map(day => <div key={day} className="text-center text-xs font-semibold text-slate-500 uppercase tracking-widest py-2">{day}</div>)}
+              {emptySlots.map((_, i) => <div key={`empty-${i}`} />)}
+              {daysArray.map(day => {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const status = data[dateStr];
+                const isToday = dateStr === todayStr;
+                return (
+                  <button key={dateStr} onClick={() => onToggleDate(dateStr)} className={`aspect-square rounded-xl flex items-center justify-center text-sm font-medium border transition-all duration-200 transform hover:scale-105 active:scale-95 relative ${getStatusColor(status)} ${isToday ? 'ring-2 ring-blue-500 ring-offset-2 ring-offset-slate-900' : ''}`}>{day}</button>
+                );
+              })}
+            </div>
+            <div className="mt-auto pt-6 border-t border-slate-800/50">
+              <div className="grid grid-cols-3 gap-4">
+                <div className="flex flex-col items-center p-3 rounded-xl bg-slate-800/30 border border-slate-800"><span className="text-xs text-slate-500 uppercase font-semibold mb-1">Clean</span><span className="text-xl font-bold text-emerald-400">{monthStats.clean}</span></div>
+                <div className="flex flex-col items-center p-3 rounded-xl bg-slate-800/30 border border-slate-800"><span className="text-xs text-slate-500 uppercase font-semibold mb-1">Slips</span><span className="text-xl font-bold text-rose-400">{monthStats.slip}</span></div>
+                <div className="flex flex-col items-center p-3 rounded-xl bg-slate-800/30 border border-slate-800"><span className="text-xs text-slate-500 uppercase font-semibold mb-1">Rate</span><span className="text-xl font-bold text-blue-400">{monthStats.completionRate}%</span></div>
+              </div>
+              <div className="flex items-center justify-center gap-6 mt-6">
+                <div className="flex items-center gap-2 text-xs text-slate-400"><div className="w-3 h-3 rounded-full bg-emerald-500/20 border border-emerald-500/50"></div><span>Clean</span></div>
+                <div className="flex items-center gap-2 text-xs text-slate-400"><div className="w-3 h-3 rounded-full bg-rose-500/20 border border-rose-500/50"></div><span>Slip</span></div>
+                <div className="flex items-center gap-2 text-xs text-slate-400"><div className="w-3 h-3 rounded-full bg-slate-800 border border-slate-700"></div><span>Empty</span></div>
+              </div>
+            </div>
+          </div>
+        );
+      });
+      Calendar.displayName = 'Calendar';
+
+      // --- MAIN APP ---
+      const App = () => {
+        const { data, stats, updateStatus, importData, clearData } = useHabitData();
+        const [currentDate, setCurrentDate] = useState(new Date());
+        const fileInputRef = useRef(null);
+        const calendarRef = useRef(null);
+        const [isExportingImage, setIsExportingImage] = useState(false);
+        
+        const handleMonthChange = (delta) => {
+          setCurrentDate(prev => {
+            const newDate = new Date(prev);
+            newDate.setMonth(prev.getMonth() + delta);
+            return newDate;
+          });
+        };
+
+        const handleToggleDate = (dateStr) => {
+          const currentStatus = data[dateStr];
+          let nextStatus = null;
+          if (!currentStatus) nextStatus = 'clean';
+          else if (currentStatus === 'clean') nextStatus = 'slip';
+          else if (currentStatus === 'slip') nextStatus = null;
+          updateStatus(dateStr, nextStatus);
+        };
+
+        const logToday = (status) => {
+          updateStatus(toDateStr(new Date()), status);
+        };
+
+        const handleExportCsv = () => {
+          let csvContent = "date,status\n";
+          Object.entries(data).sort().forEach(([k, v]) => csvContent += `${k},${v}\n`);
+          const blob = new Blob([csvContent], { type: 'text/csv' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `tracker_${toDateStr(new Date())}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        };
+
+        const handleImportCsv = (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (evt) => {
+            const text = evt.target?.result;
+            const lines = text.split(/\r?\n/);
+            const newData = { ...data };
+            lines.forEach(line => {
+              if (!line.trim() || line.toLowerCase().startsWith('date')) return;
+              const [date, statusRaw] = line.split(',');
+              const status = statusRaw?.trim().toLowerCase();
+              if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+                if (status === 'clean' || status === 'slip') newData[date] = status;
+              }
+            });
+            importData(newData);
+            if (fileInputRef.current) fileInputRef.current.value = '';
+          };
+          reader.readAsText(file);
+        };
+
+        const handleDownloadImage = async () => {
+          if (!calendarRef.current) return;
+          setIsExportingImage(true);
+          try {
+            const canvas = await window.html2canvas(calendarRef.current, {
+              backgroundColor: '#0f172a',
+              scale: 2,
+              logging: false,
+              useCORS: true,
+            });
+            const image = canvas.toDataURL("image/png");
+            const link = document.createElement('a');
+            const monthStr = currentDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).replace(' ', '_');
+            link.href = image;
+            link.download = `Report_${monthStr}.png`;
+            link.click();
+          } catch (err) {
+            console.error("Failed to export image", err);
+            alert("Failed to generate image report.");
+          } finally {
+            setIsExportingImage(false);
+          }
+        };
+
+        return (
+          <div className="min-h-screen bg-slate-950 pb-20">
+            <header className="pt-12 pb-24 px-6 bg-gradient-to-b from-slate-900 to-slate-950 border-b border-slate-800">
+              <div className="max-w-5xl mx-auto">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-8">
+                  <div className="flex items-center gap-5">
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                      <ShieldCheck className="text-white w-8 h-8" />
+                    </div>
+                    <div>
+                      <h1 className="text-3xl font-bold text-white tracking-tight">Self-Control Tracker</h1>
+                      <p className="text-slate-400 mt-1">Visualize your progress. Green for growth, Red for slips.</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button onClick={() => logToday('clean')} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-3 rounded-xl font-semibold transition-all shadow-lg shadow-emerald-900/50 hover:shadow-emerald-900/80 hover:-translate-y-0.5"><CheckCircle2 size={18} /> I Stayed Clean</button>
+                    <button onClick={() => logToday('slip')} className="flex items-center gap-2 bg-slate-800 hover:bg-rose-900/80 text-rose-400 hover:text-white px-6 py-3 rounded-xl font-semibold transition-all hover:shadow-lg hover:shadow-rose-900/20"><AlertTriangle size={18} /> I Slipped</button>
+                  </div>
+                </div>
+              </div>
+            </header>
+            <main className="max-w-5xl mx-auto px-6 -mt-16">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                <StatsCard label="Current Streak" value={`${stats.daysSince} Days`} highlight={stats.daysSince > 0} icon={<Activity size={18} />} />
+                <StatsCard label="Best Streak" value={stats.bestStreak} icon={<Trophy size={18} />} />
+                <StatsCard label="Total Clean Days" value={stats.totalClean} icon={<ShieldCheck size={18} />} />
+                <StatsCard label="Last Slip" value={stats.lastSlipDate === 'None' ? 'Never' : stats.lastSlipDate} icon={<CalendarIcon size={18} />} />
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+                <div className="lg:col-span-2">
+                  <Calendar ref={calendarRef} currentDate={currentDate} onMonthChange={handleMonthChange} data={data} onToggleDate={handleToggleDate} />
+                </div>
+                <div className="space-y-6">
+                  <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6">
+                    <h3 className="text-lg font-semibold text-slate-100 mb-4">Manual Entry</h3>
+                    <div className="flex gap-2">
+                      <input type="date" className="flex-1 bg-slate-950 border border-slate-700 text-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500" onChange={(e) => { if (e.target.value) updateStatus(e.target.value, 'clean'); }} />
+                    </div>
+                    <p className="text-xs text-slate-500 mt-3">Select a date to mark it as clean.</p>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6">
+                    <h3 className="text-lg font-semibold text-slate-100 mb-4">Data Management</h3>
+                    <div className="space-y-3">
+                      <button onClick={handleDownloadImage} disabled={isExportingImage} className="w-full flex items-center justify-between p-4 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-300 transition-colors group">
+                        <span className="text-sm font-medium">{isExportingImage ? 'Generating...' : 'Download Report (.png)'}</span>
+                        <ImageIcon size={16} className="text-indigo-400 group-hover:scale-110 transition-transform" />
+                      </button>
+                      <div className="h-px bg-slate-800 my-2"></div>
+                      <button onClick={() => fileInputRef.current?.click()} className="w-full flex items-center justify-between p-4 rounded-xl bg-slate-800/50 hover:bg-slate-800 text-slate-300 transition-colors group">
+                        <span className="text-sm font-medium">Import CSV</span>
+                        <Upload size={16} className="text-slate-500 group-hover:text-blue-400" />
+                      </button>
+                      <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={handleImportCsv} />
+                      <button onClick={handleExportCsv} className="w-full flex items-center justify-between p-4 rounded-xl bg-slate-800/50 hover:bg-slate-800 text-slate-300 transition-colors group">
+                        <span className="text-sm font-medium">Export CSV</span>
+                        <Download size={16} className="text-slate-500 group-hover:text-emerald-400" />
+                      </button>
+                      <div className="pt-4 border-t border-slate-800 mt-4">
+                         <button onClick={() => { if(confirm("Are you sure you want to delete all data? This cannot be undone.")) clearData(); }} className="w-full flex items-center justify-center gap-2 p-3 rounded-xl border border-rose-900/30 text-rose-500 hover:bg-rose-950 hover:border-rose-900 transition-colors text-sm font-medium">
+                          <Trash2 size={14} /> Reset All Data
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </main>
+          </div>
+        );
+      };
+
+      const root = ReactDOM.createRoot(document.getElementById('root'));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
